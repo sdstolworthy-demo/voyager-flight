@@ -1,6 +1,6 @@
 import { createRng } from "./rng.js";
 import { createStars, drawOverlay, drawScene } from "./render.js";
-import { WORLD, createWorld, lightHours, scrollSpeed, stepWorld } from "./world.js";
+import { WORLD, createWorld, difficulty, lightHours, scrollSpeed, stepWorld } from "./world.js";
 
 const FIXED_DT = 1 / 120;
 const HIGH_SCORE_KEY = "voyager-run.highScore";
@@ -37,6 +37,11 @@ export function createGame(deps) {
     cards: [],
     scroll: 0,
     shake: 0,
+    rings: [],
+    flash: null,
+    hudPulse: 0,
+    hitstop: 0,
+    speed: 0,
     bannerTime: 0,
     distanceHours: lightHours(0),
     lastHit: "",
@@ -54,6 +59,9 @@ export function createGame(deps) {
     state.particles = [];
     state.floaters = [];
     state.cards = [];
+    state.rings = [];
+    state.flash = null;
+    state.hitstop = 0;
     state.bannerTime = 0;
     state.streak = 0;
     state.sinceCollect = Infinity;
@@ -66,6 +74,7 @@ export function createGame(deps) {
       case "title":
       case "gameover":
         audio.click();
+        audio.startMusic?.();
         newGame();
         break;
       case "paused":
@@ -84,11 +93,37 @@ export function createGame(deps) {
   function simulate(dt) {
     const { world } = state;
     const events = stepWorld(world, input.read() ?? IDLE_INPUT, dt, state.rng);
-    state.scroll += scrollSpeed(world.time) * dt;
+    state.speed = scrollSpeed(world.time);
+    state.scroll += state.speed * dt;
     state.distanceHours = lightHours(world.time);
     state.sinceCollect += dt;
+    audio.setIntensity?.(difficulty(world.time));
+    emitTrail(dt);
     for (const event of events) handleEvent(event);
     updateEffects(dt);
+  }
+
+  // Ion exhaust behind the probe; denser when it moves.
+  function emitTrail(dt) {
+    const { probe } = state.world;
+    if (state.world.over) return;
+    const speed = Math.hypot(probe.vx, probe.vy);
+    const count = random() < dt * (30 + speed * 0.25) ? 1 : 0;
+    for (let i = 0; i < count; i++) {
+      state.particles.push({
+        x: probe.x + (random() - 0.5) * 6,
+        y: probe.y + 14,
+        vx: -probe.vx * 0.2 + (random() - 0.5) * 20,
+        vy: 90 + random() * 60,
+        life: 0.35 + random() * 0.3,
+        size: 1.5 + random() * 2,
+        color: random() < 0.5 ? "140,200,255" : "200,230,255",
+      });
+    }
+  }
+
+  function ring(x, y, color, maxR = 46, life = 0.4) {
+    state.rings.push({ x, y, color, maxR, life, total: life });
   }
 
   function handleEvent(event) {
@@ -98,7 +133,9 @@ export function createGame(deps) {
         state.sinceCollect = 0;
         audio.collect(state.streak);
         burst(event.x, event.y, 14, "255,204,77", 120);
-        state.floaters.push({ x: event.x, y: event.y, text: "+1", life: 0.8 });
+        state.floaters.push({ x: event.x, y: event.y, text: "+1", life: 0.8, total: 0.8 });
+        ring(event.x, event.y, "255,204,77");
+        state.hudPulse = 1;
         break;
       case "hit":
         state.lastHit = HIT_LINES[event.kind] ?? "Ouch!";
@@ -106,24 +143,33 @@ export function createGame(deps) {
         audio.hit();
         burst(event.x, event.y, 70, "255,120,60", 240);
         burst(event.x, event.y, 30, "230,235,255", 160);
-        state.floaters.push({ x: event.x, y: event.y - 24, text: state.lastHit, life: 1.6 });
+        state.floaters.push({ x: event.x, y: event.y - 24, text: state.lastHit, life: 1.6, total: 1.6 });
+        ring(event.x, event.y, "255,120,60", 120, 0.5);
+        flash("255,60,60", 0.35);
+        state.hitstop = 0.09;
         break;
       case "powerup":
         audio.powerup();
         burst(event.x, event.y, 20, event.power === "shield" ? "120,220,255" : "255,90,140", 140);
-        state.floaters.push({ x: event.x, y: event.y, text: POWER_LABELS[event.power], life: 1 });
+        state.floaters.push({ x: event.x, y: event.y, text: POWER_LABELS[event.power], life: 1, total: 1 });
+        ring(event.x, event.y, event.power === "shield" ? "120,220,255" : "255,90,140", 70);
         break;
       case "shieldBreak":
         audio.shieldBreak();
         state.shake = 6;
         burst(event.x, event.y, 40, "120,220,255", 200);
-        state.floaters.push({ x: event.x, y: event.y - 24, text: "Shield saved you!", life: 1.2 });
+        state.floaters.push({ x: event.x, y: event.y - 24, text: "Shield saved you!", life: 1.2, total: 1.2 });
+        ring(event.x, event.y, "120,220,255", 110, 0.5);
+        flash("120,220,255", 0.2);
+        state.hitstop = 0.05;
         break;
       case "slingshot":
         audio.slingshot();
         state.shake = 5;
         burst(event.x, event.y, 30, "255,204,77", 260);
-        state.floaters.push({ x: event.x, y: event.y - 24, text: "GRAVITY ASSIST!", life: 1.4 });
+        state.floaters.push({ x: event.x, y: event.y - 24, text: "GRAVITY ASSIST!", life: 1.4, total: 1.4 });
+        ring(event.x, event.y, "255,204,77", 160, 0.6);
+        flash("255,204,77", 0.18);
         break;
       case "wave":
         audio.alert();
@@ -136,6 +182,7 @@ export function createGame(deps) {
       case "milestone":
         state.bannerTime = BANNER_SECONDS;
         audio.milestone();
+        flash("255,204,77", 0.5);
         for (let i = 0; i < 6; i++) burst(random() * WORLD.width, random() * WORLD.height * 0.6, 30, "255,204,77", 200);
         break;
       case "gameover":
@@ -147,6 +194,10 @@ export function createGame(deps) {
       default:
         break;
     }
+  }
+
+  function flash(color, strength) {
+    state.flash = { color, life: strength, total: strength };
   }
 
   function burst(x, y, count, color, speed) {
@@ -172,6 +223,10 @@ export function createGame(deps) {
     }
     state.floaters = state.floaters.filter((f) => f.life > 0);
     state.shake = Math.max(0, state.shake - dt * 40);
+    for (const r of state.rings) r.life -= dt;
+    state.rings = state.rings.filter((r) => r.life > 0);
+    if (state.flash && (state.flash.life -= dt) <= 0) state.flash = null;
+    state.hudPulse = Math.max(0, state.hudPulse - dt * 4);
     state.bannerTime = Math.max(0, state.bannerTime - dt);
     // Cards queue so a wave alert never covers a mission log entry; the milestone banner pre-empts both.
     const card = state.cards[0];
@@ -194,7 +249,7 @@ export function createGame(deps) {
             "black holes and pulsar beams. Skim a black hole's gold ring",
             "for a gravity assist. Grab S (shield) and M (magnet).",
             "",
-            "MOVE: ← → ↑ ↓ or W A S D   (touch: drag)",
+            "MOVE: ← → ↑ ↓ / W A S D / drag    P: pause    M: mute",
             "",
             "Press ENTER or tap to launch",
           ],
@@ -235,7 +290,9 @@ export function createGame(deps) {
     if (dt > 0.25) dt = 0.25;
     elapsed += dt;
 
-    if (state.phase === "playing") {
+    if (state.phase === "playing" && state.hitstop > 0) {
+      state.hitstop -= dt;
+    } else if (state.phase === "playing") {
       accumulator += dt;
       while (accumulator >= FIXED_DT && state.phase === "playing") {
         simulate(FIXED_DT);
@@ -243,6 +300,7 @@ export function createGame(deps) {
       }
     } else {
       accumulator = 0;
+      if (state.phase === "gameover") audio.stopMusic?.();
       if (state.phase !== "paused") {
         state.scroll += 60 * dt;
         updateEffects(dt);
@@ -257,6 +315,7 @@ export function createGame(deps) {
     canvas.height = WORLD.height;
     input.onAction(handleAction);
     input.onPause?.(handlePause);
+    input.onMute?.(() => audio.toggleMute?.());
     requestFrame(frame);
   }
 

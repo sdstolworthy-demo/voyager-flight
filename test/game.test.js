@@ -25,6 +25,10 @@ function buildGame({ storage = fakeStorage() } = {}) {
     slingshot: vi.fn(),
     alert: vi.fn(),
     log: vi.fn(),
+    startMusic: vi.fn(),
+    stopMusic: vi.fn(),
+    setIntensity: vi.fn(),
+    toggleMute: vi.fn(),
   };
   const game = createGame({
     canvas: fakeCanvas(),
@@ -147,6 +151,50 @@ describe("game state machine", () => {
     game.state.world.probe.shield = 3;
     game.state.world.probe.magnet = 3;
     expect(() => game.frame()).not.toThrow();
+  });
+
+  it("starts the music on launch", () => {
+    const { game, audio } = buildGame();
+    game.handleAction();
+    expect(audio.startMusic).toHaveBeenCalledOnce();
+  });
+
+  it("a pickup pops a ring and bumps the counter", () => {
+    const { game } = buildGame();
+    game.handleAction();
+    quiet(game.state.world);
+    const { probe } = game.state.world;
+    spawn(game.state.world, "disc", createRng(1), { x: probe.x, y: probe.y, scroll: 0 });
+    game.simulate(1 / 120);
+    expect({ rings: game.state.rings.length, pulse: game.state.hudPulse > 0 }).toEqual({ rings: 1, pulse: true });
+  });
+
+  it("a hit flashes red and freezes the action briefly", () => {
+    const { game } = buildGame();
+    game.handleAction();
+    quiet(game.state.world);
+    hitProbe(game);
+    expect({ flash: game.state.flash?.color, frozen: game.state.hitstop > 0 }).toEqual({ flash: "255,60,60", frozen: true });
+  });
+
+  it("hitstop holds the world clock still", () => {
+    let clock = 0;
+    const audio = new Proxy({}, { get: () => vi.fn() });
+    const game = createGame({
+      canvas: fakeCanvas(),
+      input: { read: () => ({ x: 0, y: 0, target: null }), onAction: vi.fn() },
+      audio,
+      storage: fakeStorage(),
+      now: () => clock,
+      requestFrame: vi.fn(),
+      random: () => 0.5,
+    });
+    game.handleAction();
+    quiet(game.state.world);
+    game.state.hitstop = 0.05;
+    clock = 40;
+    game.frame();
+    expect(game.state.world.time).toBe(0);
   });
 
   it("renders every phase without throwing", () => {

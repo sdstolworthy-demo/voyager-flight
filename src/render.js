@@ -38,8 +38,11 @@ export function drawScene(ctx, state, t) {
     drawProbeAuras(ctx, world.probe, t);
     if (!blink) drawProbe(ctx, world.probe.x, world.probe.y, 1, t, state.phase === "playing" && moving);
   }
+  drawRingsFx(ctx, state.rings ?? []);
   drawFloaters(ctx, state.floaters);
   ctx.restore();
+  drawVignette(ctx);
+  drawFlash(ctx, state.flash);
   if (state.phase !== "title") drawHud(ctx, state);
   if (state.bannerTime > 0) drawMilestoneBanner(ctx, state.bannerTime);
   else if (state.cards?.length) drawCard(ctx, state.cards[0]);
@@ -76,7 +79,9 @@ function drawBackground(ctx, state, t) {
     const y = (s.y + state.scroll * s.depth) % WORLD.height;
     const alpha = 0.45 + 0.4 * Math.sin(t * 2 + s.twinkle) * s.depth + s.depth * 0.3;
     ctx.fillStyle = `rgba(220,228,255,${Math.min(1, alpha)})`;
-    ctx.fillRect(s.x, y, s.size * (0.6 + s.depth), s.size * (0.6 + s.depth) * (1 + s.depth * 1.5));
+    // Near stars stretch into warp streaks as the scroll speeds up.
+    const streak = s.depth > 0.5 ? (state.speed ?? 0) * 0.06 : 0;
+    ctx.fillRect(s.x, y - streak, s.size * (0.6 + s.depth), s.size * (0.6 + s.depth) * (1 + s.depth * 1.5) + streak);
   }
 }
 
@@ -586,12 +591,52 @@ function drawParticles(ctx, particles) {
 }
 
 function drawFloaters(ctx, floaters) {
-  ctx.font = "bold 16px 'Courier New', monospace";
   ctx.textAlign = "center";
   for (const f of floaters) {
+    // Pop in oversized, then settle to normal size.
+    const age = (f.total ?? f.life) - f.life;
+    const scale = 1 + Math.max(0, 0.6 - age * 4);
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.scale(scale, scale);
+    ctx.font = "bold 16px 'Courier New', monospace";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = `rgba(5,6,15,${Math.min(1, f.life * 2) * 0.8})`;
+    ctx.strokeText(f.text, 0, 0);
     ctx.fillStyle = `rgba(255,204,77,${Math.min(1, f.life * 2)})`;
-    ctx.fillText(f.text, f.x, f.y);
+    ctx.fillText(f.text, 0, 0);
+    ctx.restore();
   }
+}
+
+function drawRingsFx(ctx, rings) {
+  for (const r of rings) {
+    const k = 1 - r.life / r.total;
+    ctx.strokeStyle = `rgba(${r.color},${(1 - k) * 0.9})`;
+    ctx.lineWidth = 3 * (1 - k) + 1;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, 8 + r.maxR * k, 0, TAU);
+    ctx.stroke();
+  }
+}
+
+function drawFlash(ctx, flash) {
+  if (!flash) return;
+  // Strength doubles as duration, so bigger flashes are both brighter and longer.
+  ctx.fillStyle = `rgba(${flash.color},${Math.min(0.6, flash.life)})`;
+  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+}
+
+let vignette = null;
+function drawVignette(ctx) {
+  vignette ??= (() => {
+    const g = ctx.createRadialGradient(WORLD.width / 2, WORLD.height / 2, WORLD.height * 0.45, WORLD.width / 2, WORLD.height / 2, WORLD.width * 0.65);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,0.55)");
+    return g;
+  })();
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
 }
 
 function drawHud(ctx, state) {
@@ -600,8 +645,18 @@ function drawHud(ctx, state) {
   ctx.font = "bold 20px 'Courier New', monospace";
   ctx.textAlign = "left";
   ctx.fillStyle = GOLD;
-  drawMiniDisc(ctx, 26, 26);
-  ctx.fillText(`× ${world.score}`, 44, 33);
+  // Counter bumps on every pickup.
+  const pulse = 1 + 0.35 * (state.hudPulse ?? 0);
+  ctx.save();
+  ctx.translate(26, 26);
+  ctx.scale(pulse, pulse);
+  drawMiniDisc(ctx, 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(44, 33);
+  ctx.scale(pulse, pulse);
+  ctx.fillText(`× ${world.score}`, 0, 0);
+  ctx.restore();
   ctx.font = "13px 'Courier New', monospace";
   ctx.fillStyle = "#9aa3c7";
   ctx.fillText(`BEST ${state.highScore}`, 18, 56);

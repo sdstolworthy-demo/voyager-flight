@@ -10,6 +10,7 @@ const KEYS = {
 };
 const ACTION_KEYS = new Set(["Enter", "Space"]);
 const PAUSE_KEYS = new Set(["KeyP", "Escape"]);
+const MUTE_KEYS = new Set(["KeyM"]);
 // Touch steers to a point above the finger so the probe stays visible.
 const TOUCH_LIFT = 70;
 
@@ -22,6 +23,7 @@ export function createInput(keyTarget, canvas, toWorld) {
   let target = null;
   let actionHandler = () => {};
   let pauseHandler = () => {};
+  let muteHandler = () => {};
 
   keyTarget.addEventListener("keydown", (e) => {
     if (KEYS[e.code] || ACTION_KEYS.has(e.code)) e.preventDefault();
@@ -29,6 +31,7 @@ export function createInput(keyTarget, canvas, toWorld) {
     if (e.repeat) return;
     if (ACTION_KEYS.has(e.code)) actionHandler();
     if (PAUSE_KEYS.has(e.code)) pauseHandler();
+    if (MUTE_KEYS.has(e.code)) muteHandler();
   });
   keyTarget.addEventListener("keyup", (e) => held.delete(e.code));
   keyTarget.addEventListener("blur", () => held.clear());
@@ -62,6 +65,9 @@ export function createInput(keyTarget, canvas, toWorld) {
     },
     onPause(handler) {
       pauseHandler = handler;
+    },
+    onMute(handler) {
+      muteHandler = handler;
     },
   };
 }
