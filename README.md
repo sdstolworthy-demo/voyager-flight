@@ -12,6 +12,11 @@ Score = golden records collected. Three lives, 2 s shield after a hit.
 Dodge asteroids, little green aliens, comets (warned by a `!`), black holes (they pull) and pulsars (beams blink on and off).
 At 24.000 light-hours a banner fires and a shower of records drops.
 
+- **Power-ups:** `S` shield absorbs one hit (15 s). `M` magnet pulls in records (8 s).
+- **Gravity assist:** stay inside a black hole's gold ring for 0.25 s and get out. You get a speed boost and 3 records.
+- **Waves:** asteroid field (with one safe lane), alien squadron, pulsar gate. Random spawns pause while a wave runs.
+- **Mission log:** real Voyager 1 moments on a fast clock. Jupiter, Saturn, Pale Blue Dot (ring of records), heliopause (violet sky), power fading, Oort cloud (more comets), Gliese 445.
+
 ## Develop
 
 ```bash

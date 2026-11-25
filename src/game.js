@@ -7,6 +7,8 @@ const HIGH_SCORE_KEY = "voyager-run.highScore";
 const BANNER_SECONDS = 4.5;
 const STREAK_WINDOW = 1.2;
 const IDLE_INPUT = { x: 0, y: 0, target: null };
+const CARD_SECONDS = 3.2;
+const POWER_LABELS = { shield: "SHIELD!", magnet: "MAGNET!" };
 
 const HIT_LINES = {
   asteroid: "Smacked by an asteroid!",
@@ -32,6 +34,7 @@ export function createGame(deps) {
     stars: createStars(160, random),
     particles: [],
     floaters: [],
+    cards: [],
     scroll: 0,
     shake: 0,
     bannerTime: 0,
@@ -50,6 +53,7 @@ export function createGame(deps) {
     state.rng = createRng(Math.floor(random() * 2 ** 32));
     state.particles = [];
     state.floaters = [];
+    state.cards = [];
     state.bannerTime = 0;
     state.streak = 0;
     state.sinceCollect = Infinity;
@@ -104,6 +108,31 @@ export function createGame(deps) {
         burst(event.x, event.y, 30, "230,235,255", 160);
         state.floaters.push({ x: event.x, y: event.y - 24, text: state.lastHit, life: 1.6 });
         break;
+      case "powerup":
+        audio.powerup();
+        burst(event.x, event.y, 20, event.power === "shield" ? "120,220,255" : "255,90,140", 140);
+        state.floaters.push({ x: event.x, y: event.y, text: POWER_LABELS[event.power], life: 1 });
+        break;
+      case "shieldBreak":
+        audio.shieldBreak();
+        state.shake = 6;
+        burst(event.x, event.y, 40, "120,220,255", 200);
+        state.floaters.push({ x: event.x, y: event.y - 24, text: "Shield saved you!", life: 1.2 });
+        break;
+      case "slingshot":
+        audio.slingshot();
+        state.shake = 5;
+        burst(event.x, event.y, 30, "255,204,77", 260);
+        state.floaters.push({ x: event.x, y: event.y - 24, text: "GRAVITY ASSIST!", life: 1.4 });
+        break;
+      case "wave":
+        audio.alert();
+        state.cards.push({ kicker: "INCOMING", title: event.title, color: "#ff9900", life: CARD_SECONDS, total: CARD_SECONDS });
+        break;
+      case "moment":
+        audio.log();
+        state.cards.push({ kicker: "MISSION LOG", title: event.title, text: event.text, color: "#9fd8ff", life: CARD_SECONDS + 1, total: CARD_SECONDS + 1 });
+        break;
       case "milestone":
         state.bannerTime = BANNER_SECONDS;
         audio.milestone();
@@ -144,6 +173,12 @@ export function createGame(deps) {
     state.floaters = state.floaters.filter((f) => f.life > 0);
     state.shake = Math.max(0, state.shake - dt * 40);
     state.bannerTime = Math.max(0, state.bannerTime - dt);
+    // Cards queue so a wave alert never covers a mission log entry; the milestone banner pre-empts both.
+    const card = state.cards[0];
+    if (card && state.bannerTime === 0) {
+      card.life -= dt;
+      if (card.life <= 0) state.cards.shift();
+    }
   }
 
   function render() {
@@ -156,7 +191,8 @@ export function createGame(deps) {
           [
             "Voyager 1 is about to be 1 light-day from Earth.",
             "Collect golden records. Dodge aliens, asteroids, comets,",
-            "black holes and pulsar beams.",
+            "black holes and pulsar beams. Skim a black hole's gold ring",
+            "for a gravity assist. Grab S (shield) and M (magnet).",
             "",
             "MOVE: ← → ↑ ↓ or W A S D   (touch: drag)",
             "",

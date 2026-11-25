@@ -1,5 +1,5 @@
 import { createRng } from "./rng.js";
-import { BLACK_HOLE, LIGHT_DAY_HOURS, PROBE, PULSAR, START_DISTANCE_HOURS, WORLD, pulsarBeamOn } from "./world.js";
+import { BLACK_HOLE, LIGHT_DAY_HOURS, POWERUP, PROBE, PULSAR, SLINGSHOT, START_DISTANCE_HOURS, WORLD, pulsarBeamOn } from "./world.js";
 
 const GOLD = "#ffcc4d";
 const AWS_ORANGE = "#ff9900";
@@ -21,6 +21,7 @@ export function drawScene(ctx, state, t) {
   ctx.save();
   if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
   drawBackground(ctx, state, t);
+  for (const e of world.entities) if (e.kind === "planet") drawPlanet(ctx, e, t);
   for (const e of world.entities) if (e.kind === "blackhole") drawBlackHole(ctx, e, t);
   for (const e of world.entities) if (e.kind === "pulsar") drawPulsar(ctx, e, world.time, t);
   for (const e of world.entities) {
@@ -28,21 +29,27 @@ export function drawScene(ctx, state, t) {
     else if (e.kind === "asteroid") drawAsteroid(ctx, e);
     else if (e.kind === "alien") drawAlien(ctx, e, t);
     else if (e.kind === "comet") drawComet(ctx, e, t);
+    else if (e.kind === "powerup") drawPowerup(ctx, e, t);
   }
   drawParticles(ctx, state.particles);
   const blink = world.probe.invuln > 0 && Math.floor(t * 12) % 2 === 0;
   const moving = Math.hypot(world.probe.vx, world.probe.vy) > 40;
-  if (state.phase !== "title" && !world.over && !blink) drawProbe(ctx, world.probe.x, world.probe.y, 1, t, state.phase === "playing" && moving);
+  if (state.phase !== "title" && !world.over) {
+    drawProbeAuras(ctx, world.probe, t);
+    if (!blink) drawProbe(ctx, world.probe.x, world.probe.y, 1, t, state.phase === "playing" && moving);
+  }
   drawFloaters(ctx, state.floaters);
   ctx.restore();
   if (state.phase !== "title") drawHud(ctx, state);
   if (state.bannerTime > 0) drawMilestoneBanner(ctx, state.bannerTime);
+  else if (state.cards?.length) drawCard(ctx, state.cards[0]);
 }
 
 function drawBackground(ctx, state, t) {
   const sky = ctx.createLinearGradient(0, 0, 0, WORLD.height);
-  sky.addColorStop(0, "#03040c");
-  sky.addColorStop(1, "#0a0d24");
+  // Past the heliopause the sky shifts to a deeper interstellar violet.
+  sky.addColorStop(0, state.world.interstellar ? "#0a0418" : "#03040c");
+  sky.addColorStop(1, state.world.interstellar ? "#1a0b33" : "#0a0d24");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
 
@@ -316,6 +323,14 @@ function drawBlackHole(ctx, e, t) {
   ctx.arc(0, 0, BLACK_HOLE.pullRadius, 0, TAU);
   ctx.stroke();
   ctx.setLineDash([]);
+  // Gold ring marks the slingshot band until this hole has been used.
+  if (!e.slung) {
+    ctx.strokeStyle = `rgba(255,204,77,${0.18 + 0.12 * Math.sin(t * 4)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, SLINGSHOT.band, 0, TAU);
+    ctx.stroke();
+  }
 
   const lens = ctx.createRadialGradient(0, 0, e.r, 0, 0, e.r * 4);
   lens.addColorStop(0, "rgba(255,150,60,0.55)");
@@ -384,6 +399,159 @@ function drawPulsar(ctx, e, worldTime, t) {
   ctx.restore();
 }
 
+function drawPlanet(ctx, e, t) {
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  if (e.planet === "jupiter") {
+    ctx.beginPath();
+    ctx.arc(0, 0, e.r, 0, TAU);
+    ctx.clip();
+    const bands = ["#d9b38c", "#b5835a", "#e8d2b0", "#a86f48", "#e0c39a", "#c08a5e", "#ead9bd"];
+    const h = (e.r * 2) / bands.length;
+    bands.forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(-e.r, -e.r + i * h, e.r * 2, h + 1);
+    });
+    ctx.fillStyle = "#b5523a";
+    ctx.beginPath();
+    ctx.ellipse(e.r * 0.3, e.r * 0.35, e.r * 0.2, e.r * 0.11, 0, 0, TAU);
+    ctx.fill();
+    const shade = ctx.createRadialGradient(-e.r * 0.4, -e.r * 0.4, e.r * 0.2, 0, 0, e.r);
+    shade.addColorStop(0, "rgba(255,255,255,0.12)");
+    shade.addColorStop(1, "rgba(0,0,20,0.55)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(-e.r, -e.r, e.r * 2, e.r * 2);
+  } else if (e.planet === "saturn") {
+    drawRings(ctx, e.r, Math.PI, TAU);
+    const body = ctx.createRadialGradient(-e.r * 0.3, -e.r * 0.3, 4, 0, 0, e.r);
+    body.addColorStop(0, "#f3e1b0");
+    body.addColorStop(1, "#b89a5c");
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(0, 0, e.r, 0, TAU);
+    ctx.fill();
+    drawRings(ctx, e.r, 0, Math.PI);
+  } else if (e.planet === "earth") {
+    const pulse = 0.6 + 0.4 * Math.sin(t * 3);
+    const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 26);
+    glow.addColorStop(0, `rgba(120,180,255,${0.7 * pulse})`);
+    glow.addColorStop(1, "rgba(120,180,255,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#8fc4ff";
+    ctx.beginPath();
+    ctx.arc(0, 0, e.r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "rgba(200,220,255,0.8)";
+    ctx.font = "11px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("you are here", 0, 22);
+  } else {
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, e.r * 2.5);
+    glow.addColorStop(0, "#fff4e0");
+    glow.addColorStop(0.25, "rgba(255,170,110,0.8)");
+    glow.addColorStop(1, "rgba(255,120,80,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, e.r * 2.5, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Drawn in two halves (back, then front) so the planet sits inside its rings.
+function drawRings(ctx, r, start, end) {
+  ctx.strokeStyle = "rgba(220,200,150,0.75)";
+  for (const [k, w] of [
+    [1.6, 6],
+    [1.9, 4],
+    [2.15, 2],
+  ]) {
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * k, r * k * 0.28, 0, start, end);
+    ctx.stroke();
+  }
+}
+
+function drawPowerup(ctx, e, t) {
+  const color = e.power === "shield" ? "120,220,255" : "255,90,140";
+  const bob = Math.sin(t * 4 + e.id) * 3;
+  ctx.save();
+  ctx.translate(e.x, e.y + bob);
+  ctx.rotate(t * 1.5);
+  ctx.strokeStyle = `rgba(${color},0.9)`;
+  ctx.fillStyle = `rgba(${color},0.18)`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) ctx.lineTo(Math.cos((i / 6) * TAU) * e.r, Math.sin((i / 6) * TAU) * e.r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.rotate(-t * 1.5);
+  ctx.fillStyle = `rgb(${color})`;
+  ctx.font = "bold 15px 'Courier New', monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(e.power === "shield" ? "S" : "M", 0, 1);
+  ctx.restore();
+}
+
+function drawProbeAuras(ctx, probe, t) {
+  ctx.save();
+  if (probe.magnet > 0) {
+    ctx.strokeStyle = `rgba(255,90,140,${0.15 + 0.1 * Math.sin(t * 8)})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([3, 9]);
+    ctx.lineDashOffset = t * 40;
+    ctx.beginPath();
+    ctx.arc(probe.x, probe.y, POWERUP.magnetRadius * (0.5 + 0.5 * ((t * 1.2) % 1)), 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // The bubble flickers in its last 2 s as a warning.
+  const fading = probe.shield < 2 && Math.floor(t * 8) % 2 === 0;
+  if (probe.shield > 0 && !fading) {
+    const bubble = ctx.createRadialGradient(probe.x, probe.y, 10, probe.x, probe.y, 30);
+    bubble.addColorStop(0, "rgba(120,220,255,0)");
+    bubble.addColorStop(0.8, "rgba(120,220,255,0.25)");
+    bubble.addColorStop(1, "rgba(160,235,255,0.7)");
+    ctx.fillStyle = bubble;
+    ctx.beginPath();
+    ctx.arc(probe.x, probe.y, 30, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCard(ctx, card) {
+  const alpha = Math.max(0, Math.min(1, card.life * 2, (card.total - card.life) * 4));
+  const w = 600;
+  const x = (WORLD.width - w) / 2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(5,6,15,0.78)";
+  ctx.strokeStyle = card.color;
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(x, 108, w, 72);
+  ctx.strokeRect(x, 108, w, 72);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#9aa3c7";
+  ctx.font = "11px 'Courier New', monospace";
+  ctx.fillText(card.kicker, WORLD.width / 2, 124);
+  ctx.fillStyle = card.color;
+  ctx.font = "bold 22px 'Courier New', monospace";
+  ctx.fillText(card.title, WORLD.width / 2, 149);
+  if (card.text) {
+    ctx.fillStyle = "#e8ecff";
+    ctx.font = "14px 'Courier New', monospace";
+    ctx.fillText(card.text, WORLD.width / 2, 170);
+  }
+  ctx.restore();
+}
+
 function drawParticles(ctx, particles) {
   for (const p of particles) {
     ctx.fillStyle = `rgba(${p.color},${Math.min(1, p.life * 1.5)})`;
@@ -412,6 +580,20 @@ function drawHud(ctx, state) {
   ctx.fillStyle = "#9aa3c7";
   ctx.fillText(`BEST ${state.highScore}`, 18, 56);
   for (let i = 0; i < world.lives; i++) drawProbe(ctx, 30 + i * 30, 82, 0.6, 0);
+  const timers = [
+    ["SHIELD", world.probe.shield, POWERUP.shieldSeconds, "#78dcff"],
+    ["MAGNET", world.probe.magnet, POWERUP.magnetSeconds, "#ff5a8c"],
+  ].filter(([, left]) => left > 0);
+  ctx.font = "11px 'Courier New', monospace";
+  timers.forEach(([label, left, total, color], i) => {
+    const y = 108 + i * 16;
+    ctx.fillStyle = color;
+    ctx.fillText(label, 18, y + 7);
+    ctx.fillStyle = "#1c2140";
+    ctx.fillRect(74, y, 80, 6);
+    ctx.fillStyle = color;
+    ctx.fillRect(74, y, 80 * (left / total), 6);
+  });
 
   const hours = state.distanceHours;
   ctx.textAlign = "right";

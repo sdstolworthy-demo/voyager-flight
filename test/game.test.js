@@ -14,7 +14,18 @@ function fakeStorage(initial = {}) {
 }
 
 function buildGame({ storage = fakeStorage() } = {}) {
-  const audio = { collect: vi.fn(), hit: vi.fn(), milestone: vi.fn(), gameOver: vi.fn(), click: vi.fn() };
+  const audio = {
+    collect: vi.fn(),
+    hit: vi.fn(),
+    milestone: vi.fn(),
+    gameOver: vi.fn(),
+    click: vi.fn(),
+    powerup: vi.fn(),
+    shieldBreak: vi.fn(),
+    slingshot: vi.fn(),
+    alert: vi.fn(),
+    log: vi.fn(),
+  };
   const game = createGame({
     canvas: fakeCanvas(),
     input: { read: () => ({ x: 0, y: 0, target: null }), onAction: vi.fn(), onPause: vi.fn() },
@@ -29,6 +40,8 @@ function buildGame({ storage = fakeStorage() } = {}) {
 
 function quiet(world) {
   for (const kind of Object.keys(world.timers)) world.timers[kind] = Infinity;
+  world.waveTimer = Infinity;
+  world.momentIndex = Infinity;
 }
 
 function hitProbe(game) {
@@ -103,6 +116,37 @@ describe("game state machine", () => {
     game.state.world.time = 59.999;
     game.simulate(1 / 120);
     expect({ banner: game.state.bannerTime > 0, sound: audio.milestone.mock.calls.length }).toEqual({ banner: true, sound: 1 });
+  });
+
+  it("queues a mission log card when a moment fires", () => {
+    const { game } = buildGame();
+    game.handleAction();
+    quiet(game.state.world);
+    game.state.world.momentIndex = 0;
+    game.state.world.time = 10;
+    game.simulate(1 / 120);
+    expect(game.state.cards[0]?.kicker).toBe("MISSION LOG");
+  });
+
+  it("shows queued cards one at a time", () => {
+    const { game } = buildGame();
+    game.handleAction();
+    quiet(game.state.world);
+    game.state.cards = [
+      { kicker: "A", title: "a", life: 0.01, total: 1 },
+      { kicker: "B", title: "b", life: 1, total: 1 },
+    ];
+    game.simulate(1 / 60);
+    expect(game.state.cards.map((c) => c.kicker)).toEqual(["B"]);
+  });
+
+  it("renders a busy late-game frame without throwing", () => {
+    const { game } = buildGame();
+    game.handleAction();
+    for (let i = 0; i < 120 * 70; i++) game.simulate(1 / 120);
+    game.state.world.probe.shield = 3;
+    game.state.world.probe.magnet = 3;
+    expect(() => game.frame()).not.toThrow();
   });
 
   it("renders every phase without throwing", () => {

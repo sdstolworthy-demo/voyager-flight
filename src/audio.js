@@ -43,6 +43,23 @@ export function createAudio(AudioContextCtor = globalThis.AudioContext) {
     gameOver() {
       [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, { type: "square", volume: 0.12, delay: i * 0.22 }));
     },
+    powerup() {
+      tone(440, 0.35, { type: "sine", volume: 0.16, slideTo: 1320 });
+    },
+    shieldBreak() {
+      tone(1200, 0.3, { type: "triangle", volume: 0.14, slideTo: 300 });
+    },
+    slingshot() {
+      tone(200, 0.6, { type: "sawtooth", volume: 0.1, slideTo: 1600 });
+      tone(1046, 0.2, { type: "triangle", volume: 0.12, delay: 0.45 });
+    },
+    alert() {
+      [660, 660].forEach((f, i) => tone(f, 0.12, { volume: 0.1, delay: i * 0.18 }));
+    },
+    log() {
+      tone(1568, 0.08, { type: "sine", volume: 0.08 });
+      tone(2093, 0.12, { type: "sine", volume: 0.06, delay: 0.09 });
+    },
     click() {
       tone(660, 0.06, { volume: 0.08 });
     },

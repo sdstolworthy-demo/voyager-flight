@@ -1,3 +1,6 @@
+import { MOMENTS, OORT_COMET_SCALE } from "./moments.js";
+import { WAVE_TIMING, pickWave } from "./waves.js";
+
 // Pure game rules. No DOM, no clock, no Math.random: randomness comes in as `rng`
 // so every run is reproducible in tests.
 
@@ -21,13 +24,20 @@ export const SPAWN = {
   comet: { base: 11, min: 4, from: 18 },
   blackhole: { base: 17, min: 9, from: 28 },
   pulsar: { base: 19, min: 10, from: 40 },
+  powerup: { base: 16, min: 12, from: 10 },
 };
+
+// Kinds that hold off while a scripted wave is on screen.
+const CALM_KINDS = new Set(["asteroid", "alien", "comet"]);
 
 export const HAZARDS = new Set(["asteroid", "alien", "comet", "blackhole", "pulsar"]);
 
 export const BLACK_HOLE = { core: 22, pullRadius: 230, pull: 1100 };
 export const PULSAR = { core: 14, beamLength: 270, beamWidth: 7, period: 3.2, onFraction: 0.55 };
 export const COMET_WARN_SECONDS = 0.9;
+export const POWERUP = { r: 15, shieldSeconds: 15, magnetSeconds: 8, magnetRadius: 230, magnetSpeed: 520 };
+// Skim a black hole inside `band` for `minSeconds`, get out alive, and it flings you.
+export const SLINGSHOT = { band: 95, minSeconds: 0.25, boost: 1.8, invuln: 1, discs: 3 };
 
 export function difficulty(time) {
   return Math.min(1, Math.max(0, time / 150));
@@ -46,12 +56,17 @@ export function createWorld() {
   for (const [kind, cfg] of Object.entries(SPAWN)) timers[kind] = cfg.from + cfg.base * 0.5;
   return {
     time: 0,
-    probe: { x: WORLD.width / 2, y: WORLD.height - 90, vx: 0, vy: 0, invuln: 0 },
+    probe: { x: WORLD.width / 2, y: WORLD.height - 90, vx: 0, vy: 0, invuln: 0, shield: 0, magnet: 0 },
     entities: [],
     timers,
     score: 0,
     lives: START_LIVES,
     milestoneReached: false,
+    waveTimer: WAVE_TIMING.first,
+    calm: 0,
+    momentIndex: 0,
+    interstellar: false,
+    spawnScale: {},
     over: false,
     nextId: 1,
   };
@@ -124,6 +139,8 @@ const SPAWNERS = {
     spinRate: (rng() < 0.5 ? -1 : 1) * between(rng, 0.8, 1.3),
     phase: rng() * PULSAR.period,
   }),
+  powerup: (rng) => ({ r: POWERUP.r, x: between(rng, 60, WORLD.width - 60), y: -24, power: rng() < 0.5 ? "shield" : "magnet" }),
+  planet: (rng) => ({ r: 90, x: rng() < 0.5 ? 120 : WORLD.width - 120, y: -150, scroll: 0.3, planet: "jupiter" }),
 };
 
 export function spawn(world, kind, rng, overrides = {}) {
@@ -136,12 +153,46 @@ function runSpawners(world, dt, rng) {
   const d = difficulty(world.time);
   for (const [kind, cfg] of Object.entries(SPAWN)) {
     if (world.time < cfg.from) continue;
+    if (world.calm > 0 && CALM_KINDS.has(kind)) continue;
     world.timers[kind] -= dt;
     if (world.timers[kind] > 0) continue;
     spawn(world, kind, rng);
-    world.timers[kind] = lerp(cfg.base, cfg.min, d) * between(rng, 0.7, 1.3);
+    world.timers[kind] = lerp(cfg.base, cfg.min, d) * between(rng, 0.7, 1.3) * (world.spawnScale[kind] ?? 1);
   }
+  world.calm = Math.max(0, world.calm - dt);
 }
+
+function runWaves(world, dt, rng, events) {
+  world.waveTimer -= dt;
+  if (world.waveTimer > 0) return;
+  world.waveTimer = lerp(WAVE_TIMING.base, WAVE_TIMING.min, difficulty(world.time));
+  const wave = pickWave(world.time, rng);
+  if (!wave) return;
+  wave.build((kind, overrides) => spawn(world, kind, rng, overrides), rng, WORLD.width);
+  world.calm = WAVE_TIMING.calmSeconds;
+  events.push({ type: "wave", name: wave.name, title: wave.title });
+}
+
+function runMoments(world, rng, events) {
+  const moment = MOMENTS[world.momentIndex];
+  if (!moment || world.time < moment.at) return;
+  world.momentIndex += 1;
+  if (moment.planet) spawn(world, "planet", rng, { planet: moment.planet, ...PLANET_LOOK[moment.planet] });
+  for (let i = 0; i < (moment.discs ?? 0); i++) {
+    const a = (i / moment.discs) * Math.PI * 2;
+    spawn(world, "disc", rng, { x: WORLD.width / 2 + Math.cos(a) * 90, y: -120 + Math.sin(a) * 90 });
+  }
+  if (moment.effect === "interstellar") world.interstellar = true;
+  if (moment.effect === "oort") world.spawnScale.comet = OORT_COMET_SCALE;
+  events.push({ type: "moment", title: moment.title, text: moment.text });
+}
+
+const PLANET_LOOK = {
+  jupiter: { r: 110, x: 110 },
+  saturn: { r: 70, x: WORLD.width - 130 },
+  earth: { r: 4, x: WORLD.width * 0.62, scroll: 0.15 },
+  star: { r: 40, x: WORLD.width - 160, scroll: 0.2 },
+};
 
 function moveProbe(world, input, dt) {
   const { probe } = world;
@@ -177,6 +228,8 @@ function moveProbe(world, input, dt) {
   probe.x = Math.max(r, Math.min(WORLD.width - r, probe.x + probe.vx * dt));
   probe.y = Math.max(r, Math.min(WORLD.height - r, probe.y + probe.vy * dt));
   probe.invuln = Math.max(0, probe.invuln - dt);
+  probe.shield = Math.max(0, probe.shield - dt);
+  probe.magnet = Math.max(0, probe.magnet - dt);
 }
 
 function moveEntities(world, dt) {
@@ -194,12 +247,23 @@ function moveEntities(world, dt) {
       e.x = e.baseX + Math.sin(e.age * e.freq + e.phase) * e.wobble;
     }
     if (e.kind === "asteroid" || e.kind === "pulsar") e.angle += e.spinRate * dt;
+    if (e.kind === "disc" && world.probe.magnet > 0) pullToProbe(e, world.probe, dt);
     e.x += e.vx * dt;
     e.y += (scroll * e.scroll + e.vy) * dt;
   }
   world.entities = world.entities.filter(
     (e) => e.y < WORLD.height + 320 && e.x > -320 && e.x < WORLD.width + 320,
   );
+}
+
+function pullToProbe(disc, probe, dt) {
+  const dx = probe.x - disc.x;
+  const dy = probe.y - disc.y;
+  const d = Math.hypot(dx, dy);
+  if (d === 0 || d > POWERUP.magnetRadius) return;
+  const step = Math.min(d, POWERUP.magnetSpeed * dt);
+  disc.x += (dx / d) * step;
+  disc.y += (dy / d) * step;
 }
 
 function hitsProbe(e, probe, time) {
@@ -229,18 +293,55 @@ function resolveCollisions(world, events) {
       }
       continue;
     }
+    if (e.kind === "powerup") {
+      if (Math.hypot(e.x - probe.x, e.y - probe.y) < e.r + PROBE.radius) {
+        removed.add(e.id);
+        if (e.power === "shield") probe.shield = POWERUP.shieldSeconds;
+        else probe.magnet = POWERUP.magnetSeconds;
+        events.push({ type: "powerup", power: e.power, x: e.x, y: e.y });
+      }
+      continue;
+    }
+    if (!HAZARDS.has(e.kind)) continue;
     if (probe.invuln > 0 || world.over || !hitsProbe(e, probe, world.time)) continue;
+    // Pulsars stay put (you fly through while invulnerable); everything else is spent on impact.
+    if (e.kind !== "pulsar") removed.add(e.id);
+    if (probe.shield > 0) {
+      probe.shield = 0;
+      probe.invuln = 1;
+      events.push({ type: "shieldBreak", kind: e.kind, x: probe.x, y: probe.y });
+      continue;
+    }
     world.lives -= 1;
     probe.invuln = INVULN_SECONDS;
     events.push({ type: "hit", kind: e.kind, x: probe.x, y: probe.y });
-    // Pulsars stay put (you fly through while shielded); everything else is spent on impact.
-    if (e.kind !== "pulsar") removed.add(e.id);
     if (world.lives <= 0) {
       world.over = true;
       events.push({ type: "gameover" });
     }
   }
   if (removed.size) world.entities = world.entities.filter((e) => !removed.has(e.id));
+}
+
+function checkSlingshots(world, dt, events, rng) {
+  const { probe } = world;
+  for (const hole of world.entities) {
+    if (hole.kind !== "blackhole" || hole.slung) continue;
+    const d = Math.hypot(hole.x - probe.x, hole.y - probe.y);
+    if (d < SLINGSHOT.band) {
+      hole.closeTime = (hole.closeTime ?? 0) + dt;
+      continue;
+    }
+    if ((hole.closeTime ?? 0) >= SLINGSHOT.minSeconds) {
+      hole.slung = true;
+      probe.vx *= SLINGSHOT.boost;
+      probe.vy *= SLINGSHOT.boost;
+      probe.invuln = Math.max(probe.invuln, SLINGSHOT.invuln);
+      for (let i = 1; i <= SLINGSHOT.discs; i++) spawn(world, "disc", rng, { x: probe.x, y: probe.y - 60 - i * 60 });
+      events.push({ type: "slingshot", x: probe.x, y: probe.y });
+    }
+    hole.closeTime = 0;
+  }
 }
 
 function checkMilestone(world, events, rng) {
@@ -260,9 +361,12 @@ export function stepWorld(world, input, dt, rng) {
   if (world.over) return events;
   world.time += dt;
   runSpawners(world, dt, rng);
+  runWaves(world, dt, rng, events);
+  runMoments(world, rng, events);
   moveProbe(world, input, dt);
   moveEntities(world, dt);
   resolveCollisions(world, events);
+  checkSlingshots(world, dt, events, rng);
   checkMilestone(world, events, rng);
   return events;
 }

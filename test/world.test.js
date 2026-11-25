@@ -30,6 +30,8 @@ const IDLE = { x: 0, y: 0, target: null };
 function quietWorld() {
   const world = createWorld();
   for (const kind of Object.keys(world.timers)) world.timers[kind] = Infinity;
+  world.waveTimer = Infinity;
+  world.momentIndex = Infinity;
   return world;
 }
 
@@ -314,7 +316,7 @@ describe("spawning", () => {
       stepWorld(world, IDLE, DT, rng);
       for (const e of world.entities) seen.add(e.kind);
     }
-    expect([...seen].sort()).toEqual(["alien", "asteroid", "blackhole", "comet", "disc", "pulsar"]);
+    expect([...seen].sort()).toEqual(["alien", "asteroid", "blackhole", "comet", "disc", "planet", "powerup", "pulsar"]);
   });
 
   it("drops entities that leave the screen", () => {
