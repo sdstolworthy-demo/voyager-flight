@@ -1,5 +1,5 @@
 import { createRng } from "./rng.js";
-import { BLACK_HOLE, LIGHT_DAY_HOURS, POWERUP, PROBE, PULSAR, SLINGSHOT, START_DISTANCE_HOURS, WORLD, pulsarBeamOn } from "./world.js";
+import { BLACK_HOLE, CONFIG_VERSION, LIGHT_DAY_HOURS, POWERUP, PROBE, PULSAR, SLINGSHOT, START_DISTANCE_HOURS, WORLD, pulsarBeamOn } from "./world.js";
 
 const GOLD = "#ffcc4d";
 const AWS_ORANGE = "#ff9900";
@@ -43,6 +43,17 @@ export function drawScene(ctx, state, t) {
   if (state.phase !== "title") drawHud(ctx, state);
   if (state.bannerTime > 0) drawMilestoneBanner(ctx, state.bannerTime);
   else if (state.cards?.length) drawCard(ctx, state.cards[0]);
+  drawVersion(ctx);
+}
+
+// Bottom-right tag so viewers can see which config is live before and after a rollback.
+function drawVersion(ctx) {
+  ctx.save();
+  ctx.font = "11px 'Courier New', monospace";
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(154,163,199,0.7)";
+  ctx.fillText(`config ${CONFIG_VERSION}`, WORLD.width - 10, WORLD.height - 10);
+  ctx.restore();
 }
 
 function drawBackground(ctx, state, t) {

@@ -17,6 +17,21 @@ At 24.000 light-hours a banner fires and a shower of records drops.
 - **Waves:** asteroid field (with one safe lane), alien squadron, pulsar gate. Random spawns pause while a wave runs.
 - **Mission log:** real Voyager 1 moments on a fast clock. Jupiter, Saturn, Pale Blue Dot (ring of records), heliopause (violet sky), power fading, Oort cloud (more comets), Gliese 445.
 
+## Tuning (`game.config.json`)
+
+Every gameplay number lives in `game.config.json`, baked in at build time.
+Change it, bump `version` (shown bottom-right in game), commit, deploy. Roll back by redeploying the previous commit.
+
+Bad changes that make a visible reason to roll back:
+
+| Change | Effect |
+| --- | --- |
+| `probe.maxSpeed: 60` | Probe crawls, can't dodge |
+| `spawn.asteroid: { "base": 0.12, "min": 0.08, "from": 0 }` | Asteroid storm |
+| `pulsar.onFraction: 1`, `spawn.pulsar.from: 0` | Beams never switch off |
+| `spawn.disc.from: 9999` | No records, score stuck at 0 |
+| `lives: 1`, `invulnSeconds: 0` | One touch and it's over |
+
 ## Develop
 
 ```bash

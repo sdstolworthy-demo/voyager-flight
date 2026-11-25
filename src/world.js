@@ -1,50 +1,46 @@
+import config from "../game.config.json";
 import { MOMENTS, OORT_COMET_SCALE } from "./moments.js";
 import { WAVE_TIMING, pickWave } from "./waves.js";
 
 // Pure game rules. No DOM, no clock, no Math.random: randomness comes in as `rng`
-// so every run is reproducible in tests.
+// so every run is reproducible in tests. Tunables come from game.config.json,
+// which is baked in at build time so every change ships (and rolls back) through git.
 
+export const CONFIG_VERSION = config.version;
 export const WORLD = { width: 960, height: 600 };
-export const PROBE = { radius: 14, maxSpeed: 380, response: 9 };
-export const START_LIVES = 3;
-export const INVULN_SECONDS = 2;
+export const PROBE = config.probe;
+export const START_LIVES = config.lives;
+export const INVULN_SECONDS = config.invulnSeconds;
 
 // Voyager 1 crosses 24 light-hours from Earth in Nov 2026. The run starts just short of it
 // so the milestone lands about a minute into play.
 export const LIGHT_DAY_HOURS = 24;
-export const START_DISTANCE_HOURS = 23.75;
-export const HOURS_PER_SECOND = 0.25 / 60;
-export const MILESTONE_DISC_BURST = 12;
+export const START_DISTANCE_HOURS = config.distance.startHours;
+export const HOURS_PER_SECOND = config.distance.hoursPerSecond;
+export const MILESTONE_DISC_BURST = config.distance.milestoneDiscs;
 
 // Spawn interval (seconds) shrinks from `base` to `min` as difficulty rises; `from` unlocks the kind.
-export const SPAWN = {
-  disc: { base: 1.3, min: 0.9, from: 0 },
-  asteroid: { base: 1.7, min: 0.55, from: 0 },
-  alien: { base: 4.5, min: 1.6, from: 6 },
-  comet: { base: 11, min: 4, from: 18 },
-  blackhole: { base: 17, min: 9, from: 28 },
-  pulsar: { base: 19, min: 10, from: 40 },
-  powerup: { base: 16, min: 12, from: 10 },
-};
+export const SPAWN = config.spawn;
+const RAMP = config.difficulty;
 
 // Kinds that hold off while a scripted wave is on screen.
 const CALM_KINDS = new Set(["asteroid", "alien", "comet"]);
 
 export const HAZARDS = new Set(["asteroid", "alien", "comet", "blackhole", "pulsar"]);
 
-export const BLACK_HOLE = { core: 22, pullRadius: 230, pull: 1100 };
-export const PULSAR = { core: 14, beamLength: 270, beamWidth: 7, period: 3.2, onFraction: 0.55 };
-export const COMET_WARN_SECONDS = 0.9;
-export const POWERUP = { r: 15, shieldSeconds: 15, magnetSeconds: 8, magnetRadius: 230, magnetSpeed: 520 };
+export const BLACK_HOLE = config.blackHole;
+export const PULSAR = config.pulsar;
+export const COMET_WARN_SECONDS = config.cometWarnSeconds;
+export const POWERUP = config.powerup;
 // Skim a black hole inside `band` for `minSeconds`, get out alive, and it flings you.
-export const SLINGSHOT = { band: 95, minSeconds: 0.25, boost: 1.8, invuln: 1, discs: 3 };
+export const SLINGSHOT = config.slingshot;
 
 export function difficulty(time) {
-  return Math.min(1, Math.max(0, time / 150));
+  return Math.min(1, Math.max(0, time / RAMP.rampSeconds));
 }
 
 export function scrollSpeed(time) {
-  return 120 + 170 * difficulty(time);
+  return RAMP.scrollStart + RAMP.scrollAdd * difficulty(time);
 }
 
 export function lightHours(time) {

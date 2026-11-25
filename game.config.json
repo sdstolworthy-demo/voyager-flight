@@ -1,0 +1,24 @@
+{
+  "version": "v1.0",
+  "probe": { "radius": 14, "maxSpeed": 380, "response": 9 },
+  "lives": 3,
+  "invulnSeconds": 2,
+  "difficulty": { "rampSeconds": 150, "scrollStart": 120, "scrollAdd": 170 },
+  "distance": { "startHours": 23.75, "hoursPerSecond": 0.004166667, "milestoneDiscs": 12 },
+  "spawn": {
+    "disc": { "base": 1.3, "min": 0.9, "from": 0 },
+    "asteroid": { "base": 1.7, "min": 0.55, "from": 0 },
+    "alien": { "base": 4.5, "min": 1.6, "from": 6 },
+    "comet": { "base": 11, "min": 4, "from": 18 },
+    "blackhole": { "base": 17, "min": 9, "from": 28 },
+    "pulsar": { "base": 19, "min": 10, "from": 40 },
+    "powerup": { "base": 16, "min": 12, "from": 10 }
+  },
+  "blackHole": { "core": 22, "pullRadius": 230, "pull": 1100 },
+  "pulsar": { "core": 14, "beamLength": 270, "beamWidth": 7, "period": 3.2, "onFraction": 0.55 },
+  "cometWarnSeconds": 0.9,
+  "powerup": { "r": 15, "shieldSeconds": 15, "magnetSeconds": 8, "magnetRadius": 230, "magnetSpeed": 520 },
+  "slingshot": { "band": 95, "minSeconds": 0.25, "boost": 1.8, "invuln": 1, "discs": 3 },
+  "waves": { "first": 20, "base": 26, "min": 16, "calmSeconds": 4 },
+  "oortCometScale": 0.45
+}

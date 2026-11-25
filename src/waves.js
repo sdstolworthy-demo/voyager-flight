@@ -1,7 +1,9 @@
 // Scripted hazard formations. Each `build` gets `place(kind, overrides)` so this module
 // stays free of world internals and can be tested on its own.
 
-export const WAVE_TIMING = { first: 20, base: 26, min: 16, calmSeconds: 4 };
+import config from "../game.config.json";
+
+export const WAVE_TIMING = config.waves;
 
 export const WAVES = [
   {

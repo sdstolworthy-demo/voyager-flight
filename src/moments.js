@@ -1,3 +1,5 @@
+import config from "../game.config.json";
+
 // Mission log: real Voyager 1 moments, replayed on a fast clock (seconds of play).
 // The 1 light-day milestone (60 s) is handled in world.js.
 export const MOMENTS = [
@@ -11,4 +13,4 @@ export const MOMENTS = [
 ];
 
 // Oort cloud: comets spawn this much more often.
-export const OORT_COMET_SCALE = 0.45;
+export const OORT_COMET_SCALE = config.oortCometScale;
