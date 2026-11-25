@@ -1,7 +1,7 @@
 # Voyager: One Light-Day
 
 Overhead space scroller for Voyager 1 reaching 1 light-day from Earth (Nov 2026).
-Hosted on AWS Amplify Gen 3. No runtime dependencies.
+Hosted on Amplify. No runtime dependencies.
 
 ## Play
 
