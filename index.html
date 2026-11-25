@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Voyager: One Light-Day</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #03040c;
+        color: #cfd6ff;
+        font-family: "Courier New", monospace;
+        overflow: hidden;
+        touch-action: none;
+      }
+      #wrap {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      canvas {
+        max-width: 100vw;
+        max-height: calc(100vh - 40px);
+        aspect-ratio: 960 / 600;
+        width: min(100vw, calc((100vh - 40px) * 1.6));
+        border: 1px solid #2b2f45;
+        box-shadow: 0 0 40px rgba(255, 204, 77, 0.12);
+        cursor: crosshair;
+      }
+      footer {
+        font-size: 12px;
+        opacity: 0.7;
+      }
+      footer span {
+        color: #ff9900;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <canvas id="game" width="960" height="600" aria-label="Voyager space dodging game"></canvas>
+      <footer>Hosted on <span>AWS Amplify Gen 3</span> · Voyager 1 reaches 1 light-day from Earth, Nov 2026</footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

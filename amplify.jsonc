@@ -1,0 +1,14 @@
+{
+  "$schema": "https://amplifygen3.aws/v0.1.0/schema.json",
+  "name": "voyager-run",
+  // Static Vite site: the cloud build runs these and serves dist/.
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "dist",
+  },
+  "env": {
+    "preview": {},
+    "production": {},
+  },
+}

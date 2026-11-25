@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from "vitest";
+import { createGame } from "../src/game.js";
+import { spawn } from "../src/world.js";
+import { createRng } from "../src/rng.js";
+
+function fakeCanvas() {
+  const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+  return { width: 0, height: 0, getContext: () => ctx };
+}
+
+function fakeStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), map };
+}
+
+function buildGame({ storage = fakeStorage() } = {}) {
+  const audio = { collect: vi.fn(), hit: vi.fn(), milestone: vi.fn(), gameOver: vi.fn(), click: vi.fn() };
+  const game = createGame({
+    canvas: fakeCanvas(),
+    input: { read: () => ({ x: 0, y: 0, target: null }), onAction: vi.fn(), onPause: vi.fn() },
+    audio,
+    storage,
+    now: () => 0,
+    requestFrame: vi.fn(),
+    random: () => 0.5,
+  });
+  return { game, audio, storage };
+}
+
+function quiet(world) {
+  for (const kind of Object.keys(world.timers)) world.timers[kind] = Infinity;
+}
+
+function hitProbe(game) {
+  const { world } = game.state;
+  world.probe.invuln = 0;
+  spawn(world, "asteroid", createRng(1), { x: world.probe.x, y: world.probe.y, vx: 0, vy: 0, scroll: 0 });
+  game.simulate(1 / 120);
+}
+
+describe("game state machine", () => {
+  it("starts on the title screen", () => {
+    expect(buildGame().game.state.phase).toBe("title");
+  });
+
+  it("launches on action", () => {
+    const { game } = buildGame();
+    game.handleAction();
+    expect(game.state.phase).toBe("playing");
+  });
+
+  it.each([
+    ["playing", "paused"],
+    ["paused", "playing"],
+    ["title", "title"],
+  ])("pause toggles %s -> %s", (from, to) => {
+    const { game } = buildGame();
+    game.state.phase = from;
+    game.handlePause();
+    expect(game.state.phase).toBe(to);
+  });
+
+  it("reads the saved high score", () => {
+    const { game } = buildGame({ storage: fakeStorage({ "voyager-run.highScore": "17" }) });
+    expect(game.state.highScore).toBe(17);
+  });
+
+  it("plays a chime on collect", () => {
+    const { game, audio } = buildGame();
+    game.handleAction();
+    quiet(game.state.world);
+    const { probe } = game.state.world;
+    spawn(game.state.world, "disc", createRng(1), { x: probe.x, y: probe.y, scroll: 0 });
+    game.simulate(1 / 120);
+    expect(audio.collect).toHaveBeenCalledOnce();
+  });
+
+  it("ends after three hits and saves the high score", () => {
+    const { game, storage } = buildGame();
+    game.handleAction();
+    quiet(game.state.world);
+    game.state.world.score = 9;
+    for (let i = 0; i < 3; i++) hitProbe(game);
+    expect({ phase: game.state.phase, saved: storage.map.get("voyager-run.highScore") }).toEqual({
+      phase: "gameover",
+      saved: "9",
+    });
+  });
+
+  it("restarts with a fresh score after game over", () => {
+    const { game } = buildGame();
+    game.handleAction();
+    game.state.world.score = 5;
+    game.state.phase = "gameover";
+    game.handleAction();
+    expect(game.state.world.score).toBe(0);
+  });
+
+  it("shows the milestone banner at 1 light-day", () => {
+    const { game, audio } = buildGame();
+    game.handleAction();
+    quiet(game.state.world);
+    game.state.world.time = 59.999;
+    game.simulate(1 / 120);
+    expect({ banner: game.state.bannerTime > 0, sound: audio.milestone.mock.calls.length }).toEqual({ banner: true, sound: 1 });
+  });
+
+  it("renders every phase without throwing", () => {
+    const { game } = buildGame();
+    for (const phase of ["title", "playing", "paused", "gameover"]) {
+      game.state.phase = phase;
+      expect(() => game.frame()).not.toThrow();
+    }
+  });
+});
