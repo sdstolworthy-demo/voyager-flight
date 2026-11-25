@@ -526,30 +526,45 @@ function drawProbeAuras(ctx, probe, t) {
   ctx.restore();
 }
 
+// Announcements live in the gap between the two HUD corners, above where hazards enter play.
+const STRIP = { width: 420, top: 6, height: 54 };
+
 function drawCard(ctx, card) {
   const alpha = Math.max(0, Math.min(1, card.life * 2, (card.total - card.life) * 4));
-  const w = 600;
-  const x = (WORLD.width - w) / 2;
+  drawStrip(ctx, { ...card, alpha });
+}
+
+function drawStrip(ctx, { kicker, title, text, color, alpha }) {
+  const cx = WORLD.width / 2;
+  const maxText = STRIP.width - 20;
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = "rgba(5,6,15,0.78)";
-  ctx.strokeStyle = card.color;
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(x, 108, w, 72);
-  ctx.strokeRect(x, 108, w, 72);
+  ctx.fillStyle = "rgba(5,6,15,0.55)";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.fillRect(cx - STRIP.width / 2, STRIP.top, STRIP.width, STRIP.height);
+  ctx.strokeRect(cx - STRIP.width / 2, STRIP.top, STRIP.width, STRIP.height);
   ctx.textAlign = "center";
   ctx.fillStyle = "#9aa3c7";
-  ctx.font = "11px 'Courier New', monospace";
-  ctx.fillText(card.kicker, WORLD.width / 2, 124);
-  ctx.fillStyle = card.color;
-  ctx.font = "bold 22px 'Courier New', monospace";
-  ctx.fillText(card.title, WORLD.width / 2, 149);
-  if (card.text) {
+  ctx.font = "10px 'Courier New', monospace";
+  ctx.fillText(kicker, cx, STRIP.top + 13);
+  ctx.fillStyle = color;
+  fitFont(ctx, title, "bold", 17, maxText);
+  ctx.fillText(title, cx, STRIP.top + 32);
+  if (text) {
     ctx.fillStyle = "#e8ecff";
-    ctx.font = "14px 'Courier New', monospace";
-    ctx.fillText(card.text, WORLD.width / 2, 170);
+    fitFont(ctx, text, "", 12, maxText);
+    ctx.fillText(text, cx, STRIP.top + 48);
   }
   ctx.restore();
+}
+
+// Shrink the font until the line fits the strip.
+function fitFont(ctx, text, weight, size, maxWidth) {
+  for (let px = size; px >= 9; px--) {
+    ctx.font = `${weight} ${px}px 'Courier New', monospace`.trim();
+    if (!(ctx.measureText(text).width > maxWidth)) return;
+  }
 }
 
 function drawParticles(ctx, particles) {
@@ -628,21 +643,14 @@ function drawMiniDisc(ctx, x, y) {
 }
 
 function drawMilestoneBanner(ctx, timeLeft) {
-  const alpha = Math.min(1, timeLeft, (4.5 - timeLeft) * 3);
-  ctx.save();
-  ctx.globalAlpha = Math.max(0, alpha);
-  ctx.fillStyle = "rgba(5,6,15,0.65)";
-  ctx.fillRect(0, WORLD.height / 2 - 70, WORLD.width, 140);
-  ctx.textAlign = "center";
-  ctx.fillStyle = GOLD;
-  ctx.font = "bold 40px 'Courier New', monospace";
-  ctx.fillText("1 LIGHT-DAY FROM EARTH!", WORLD.width / 2, WORLD.height / 2 - 12);
-  ctx.fillStyle = "#e8ecff";
-  ctx.font = "16px 'Courier New', monospace";
-  ctx.fillText("Light now takes 24 hours to reach Voyager 1 — 25.9 billion km away.", WORLD.width / 2, WORLD.height / 2 + 22);
-  ctx.fillStyle = AWS_ORANGE;
-  ctx.fillText("Golden record shower incoming!", WORLD.width / 2, WORLD.height / 2 + 48);
-  ctx.restore();
+  const alpha = Math.max(0, Math.min(1, timeLeft, (4.5 - timeLeft) * 3));
+  drawStrip(ctx, {
+    kicker: "★ MILESTONE ★  GOLDEN RECORD SHOWER!",
+    title: "1 LIGHT-DAY FROM EARTH!",
+    text: "Light takes 24 hours to reach Voyager 1 · 25.9 billion km",
+    color: GOLD,
+    alpha,
+  });
 }
 
 export function drawOverlay(ctx, title, lines, color = GOLD, t = 0, showProbe = false) {
