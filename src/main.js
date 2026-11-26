@@ -1,6 +1,8 @@
 import { createAudio } from "./audio.js";
 import { createGame } from "./game.js";
 import { createInput } from "./input.js";
+import { createLeaderboardApi } from "./leaderboard-api.js";
+import { createLeaderboardUi } from "./leaderboard-ui.js";
 import { WORLD } from "./world.js";
 
 const canvas = document.getElementById("game");
@@ -13,7 +15,19 @@ function toWorld(clientX, clientY) {
   };
 }
 
+const leaderboard = createLeaderboardUi({
+  document,
+  storage: window.localStorage,
+  api: createLeaderboardApi({
+    baseUrl: import.meta.env.AMPLIFY_BACKEND_URL,
+    publishableKey: import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY,
+    fetch: window.fetch.bind(window),
+  }),
+});
+document.getElementById("open-board").addEventListener("click", () => game.handleLeaderboard());
+
 const game = createGame({
+  leaderboard,
   canvas,
   input: createInput(window, canvas, toWorld),
   audio: createAudio(),

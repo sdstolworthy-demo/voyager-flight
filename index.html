@@ -43,12 +43,174 @@
       footer span {
         color: #ff9900;
       }
+      footer button {
+        margin-left: 12px;
+        font: inherit;
+        color: #ffcc4d;
+        background: #1c2140;
+        border: 1px solid #5b6280;
+        border-radius: 6px;
+        padding: 2px 10px;
+        cursor: pointer;
+      }
+      .overlay {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(3, 4, 12, 0.72);
+        z-index: 10;
+      }
+      .overlay[hidden] {
+        display: none;
+      }
+      .card {
+        width: min(560px, 92vw);
+        max-height: 90vh;
+        overflow: auto;
+        background: #0a0d24;
+        border: 1px solid #ffcc4d;
+        border-radius: 10px;
+        padding: 18px 22px;
+        box-shadow: 0 0 40px rgba(255, 204, 77, 0.2);
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        color: #ffcc4d;
+        letter-spacing: 2px;
+      }
+      .card h3 {
+        margin: 16px 0 6px;
+        color: #9fd8ff;
+        font-size: 14px;
+        letter-spacing: 1px;
+      }
+      .card .muted {
+        color: #9aa3c7;
+        font-size: 13px;
+        min-height: 1em;
+      }
+      .card input {
+        font: bold 24px "Courier New", monospace;
+        width: 100%;
+        box-sizing: border-box;
+        margin: 12px 0;
+        padding: 8px 10px;
+        color: #ffcc4d;
+        background: #03040c;
+        border: 1px solid #5b6280;
+        border-radius: 6px;
+        letter-spacing: 3px;
+      }
+      .card .row {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+      }
+      .card button {
+        font: bold 15px "Courier New", monospace;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        color: #03040c;
+        background: #ffcc4d;
+        border: none;
+      }
+      .card button.secondary {
+        color: #cfd6ff;
+        background: #1c2140;
+        border: 1px solid #5b6280;
+      }
+      #board-top,
+      #board-deaths {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      #board-top li {
+        display: grid;
+        grid-template-columns: 34px 1fr auto;
+        padding: 3px 6px;
+        border-radius: 4px;
+      }
+      #board-top li:nth-child(-n + 3) .pilot {
+        color: #ffcc4d;
+      }
+      #board-top li.mine {
+        background: rgba(255, 204, 77, 0.15);
+      }
+      #board-top .rank {
+        color: #5b6280;
+      }
+      #board-top .score {
+        color: #ffcc4d;
+        font-weight: bold;
+      }
+      #board-top .empty {
+        display: block;
+        color: #9aa3c7;
+      }
+      #board-deaths li {
+        display: grid;
+        grid-template-columns: 120px 1fr 56px;
+        align-items: center;
+        gap: 8px;
+        padding: 3px 0;
+        font-size: 14px;
+      }
+      #board-deaths .bar {
+        height: 10px;
+        background: #1c2140;
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      #board-deaths .fill {
+        display: block;
+        height: 100%;
+        transition: width 0.6s ease-out;
+      }
+      #board-deaths .pct {
+        text-align: right;
+        color: #cfd6ff;
+      }
     </style>
   </head>
   <body>
     <div id="wrap">
       <canvas id="game" width="960" height="600" aria-label="Voyager space dodging game"></canvas>
-      <footer>Hosted on <span>Amplify</span> · Voyager 1 reaches 1 light-day from Earth, Nov 2026</footer>
+      <footer>
+        Hosted on <span>Amplify</span> · Voyager 1 reaches 1 light-day from Earth, Nov 2026
+        <button id="open-board" type="button">🏆 Leaderboard</button>
+      </footer>
+    </div>
+
+    <div id="name-panel" class="overlay" hidden>
+      <form id="name-form" class="card" autocomplete="off">
+        <h2>SIGNAL LOST</h2>
+        <div id="name-summary" class="muted"></div>
+        <label for="name-input" class="muted">Pilot name for the leaderboard (A–Z, 0–9)</label>
+        <input id="name-input" name="pilot" placeholder="PILOT" spellcheck="false" />
+        <div class="row">
+          <button id="name-skip" type="button" class="secondary">Skip</button>
+          <button type="submit">Submit run</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="board-panel" class="overlay" hidden>
+      <section class="card" aria-labelledby="board-title">
+        <h2 id="board-title">🏆 MISSION LEADERBOARD</h2>
+        <div id="board-status" class="muted"></div>
+        <h3>TOP 10 PILOTS</h3>
+        <ol id="board-top"></ol>
+        <h3>WHAT GOT THEM · FINAL LIFE LOST</h3>
+        <ul id="board-deaths"></ul>
+        <p id="board-total" class="muted"></p>
+        <div class="row">
+          <button id="board-close" type="button">Close</button>
+        </div>
+      </section>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

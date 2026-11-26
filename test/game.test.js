@@ -197,6 +197,63 @@ describe("game state machine", () => {
     expect(game.state.world.time).toBe(0);
   });
 
+  it("records the run with the hazard that took the last life", () => {
+    const leaderboard = { recordRun: vi.fn(), open: vi.fn(), isBusy: () => false };
+    const game = createGame({
+      canvas: fakeCanvas(),
+      input: { read: () => ({ x: 0, y: 0, target: null }), onAction: vi.fn() },
+      audio: new Proxy({}, { get: () => vi.fn() }),
+      storage: fakeStorage(),
+      now: () => 0,
+      requestFrame: vi.fn(),
+      random: () => 0.5,
+      leaderboard,
+    });
+    game.handleAction();
+    quiet(game.state.world);
+    game.state.world.score = 7;
+    game.state.world.lives = 1;
+    const { world } = game.state;
+    spawn(world, "pulsar", createRng(1), { x: world.probe.x, y: world.probe.y, scroll: 0 });
+    game.simulate(1 / 120);
+    expect(leaderboard.recordRun).toHaveBeenCalledWith({ score: 7, cause: "pulsar", seconds: expect.any(Number) });
+  });
+
+  it.each([
+    ["title", "title"],
+    ["playing", "paused"],
+    ["gameover", "gameover"],
+  ])("opening the leaderboard from %s leaves the game %s", (from, to) => {
+    const leaderboard = { recordRun: vi.fn(), open: vi.fn(), isBusy: () => false };
+    const game = createGame({
+      canvas: fakeCanvas(),
+      input: { read: () => ({ x: 0, y: 0, target: null }), onAction: vi.fn() },
+      audio: new Proxy({}, { get: () => vi.fn() }),
+      storage: fakeStorage(),
+      now: () => 0,
+      requestFrame: vi.fn(),
+      leaderboard,
+    });
+    game.state.phase = from;
+    game.handleLeaderboard();
+    expect(game.state.phase).toBe(to);
+  });
+
+  it("ignores Enter while a leaderboard overlay is open", () => {
+    const game = createGame({
+      canvas: fakeCanvas(),
+      input: { read: () => ({ x: 0, y: 0, target: null }), onAction: vi.fn() },
+      audio: new Proxy({}, { get: () => vi.fn() }),
+      storage: fakeStorage(),
+      now: () => 0,
+      requestFrame: vi.fn(),
+      leaderboard: { recordRun: vi.fn(), open: vi.fn(), isBusy: () => true },
+    });
+    game.state.phase = "gameover";
+    game.handleAction();
+    expect(game.state.phase).toBe("gameover");
+  });
+
   it("renders every phase without throwing", () => {
     const { game } = buildGame();
     for (const phase of ["title", "playing", "paused", "gameover"]) {

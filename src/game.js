@@ -23,7 +23,7 @@ const HIT_LINES = {
  * All environment access is injected so the loop can run headless in tests.
  */
 export function createGame(deps) {
-  const { canvas, input, audio, storage, now, requestFrame, random = Math.random } = deps;
+  const { canvas, input, audio, storage, now, requestFrame, random = Math.random, leaderboard = null } = deps;
   const ctx = canvas.getContext("2d");
 
   const state = {
@@ -45,6 +45,7 @@ export function createGame(deps) {
     bannerTime: 0,
     distanceHours: lightHours(0),
     lastHit: "",
+    lastCause: null,
     streak: 0,
     sinceCollect: Infinity,
   };
@@ -69,7 +70,15 @@ export function createGame(deps) {
     state.phase = "playing";
   }
 
+  function handleLeaderboard() {
+    if (!leaderboard) return;
+    if (state.phase === "playing") state.phase = "paused";
+    leaderboard.open();
+  }
+
   function handleAction() {
+    // While a leaderboard overlay is up, taps and Enter belong to it, not the game.
+    if (leaderboard?.isBusy()) return;
     switch (state.phase) {
       case "title":
       case "gameover":
@@ -139,6 +148,7 @@ export function createGame(deps) {
         break;
       case "hit":
         state.lastHit = HIT_LINES[event.kind] ?? "Ouch!";
+        state.lastCause = event.kind;
         state.shake = 14;
         audio.hit();
         burst(event.x, event.y, 70, "255,120,60", 240);
@@ -190,6 +200,8 @@ export function createGame(deps) {
         audio.gameOver();
         state.highScore = Math.max(state.highScore, state.world.score);
         writeHighScore(storage, state.highScore);
+        // The hit that took the last life is the cause of death.
+        leaderboard?.recordRun({ score: state.world.score, cause: state.lastCause, seconds: state.world.time });
         break;
       default:
         break;
@@ -251,7 +263,7 @@ export function createGame(deps) {
             "",
             "MOVE: ← → ↑ ↓ / W A S D / drag    P: pause    M: mute",
             "",
-            "Press ENTER or tap to launch",
+            "Press ENTER or tap to launch    L: leaderboard",
           ],
           "#ffcc4d",
           elapsed,
@@ -272,7 +284,7 @@ export function createGame(deps) {
             `Best: ${state.highScore}`,
             `Reached ${state.distanceHours.toFixed(3)} light-hours from Earth`,
             "",
-            "Press ENTER or tap to fly again",
+            "Press ENTER or tap to fly again    L: leaderboard",
           ],
           "#ff5c5c",
           elapsed,
@@ -316,10 +328,11 @@ export function createGame(deps) {
     input.onAction(handleAction);
     input.onPause?.(handlePause);
     input.onMute?.(() => audio.toggleMute?.());
+    input.onLeaderboard?.(handleLeaderboard);
     requestFrame(frame);
   }
 
-  return { start, state, handleAction, handlePause, simulate, frame };
+  return { start, state, handleAction, handlePause, handleLeaderboard, simulate, frame };
 }
 
 function readHighScore(storage) {
