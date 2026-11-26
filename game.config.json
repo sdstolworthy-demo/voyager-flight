@@ -1,6 +1,6 @@
 {
   "version": "v1.0",
-  "probe": { "radius": 14, "maxSpeed": 300, "response": 9 },
+  "probe": { "radius": 14, "maxSpeed": 250, "response": 9 },
   "lives": 3,
   "invulnSeconds": 2,
   "difficulty": { "rampSeconds": 150, "scrollStart": 120, "scrollAdd": 170 },
