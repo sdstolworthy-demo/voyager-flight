@@ -17,6 +17,14 @@ At 24.000 light-hours a banner fires and a shower of records drops.
 - **Waves:** asteroid field (with one safe lane), alien squadron, pulsar gate. Random spawns pause while a wave runs.
 - **Mission log:** real Voyager 1 moments on a fast clock. Jupiter, Saturn, Pale Blue Dot (ring of records), heliopause (violet sky), power fading, Oort cloud (more comets), Gliese 445.
 
+## Leaderboard (Harbor backend)
+
+- Game over asks for a pilot name (or Skip). Every run is saved with the hazard that took the last life.
+- `L` or the ★ Leaderboard button shows the top 10 named runs and the % of deaths per hazard.
+- Schema: `migrations/20261126030044_leaderboard_and_death_stats.sql`. Anonymous clients may only INSERT into `runs` (checked name, cause and score); reads go through `leaderboard()`.
+- The build reads `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` (see `vite.config.js`). Without them the board shows "offline".
+- Remove a bad name: `aws amplifygen3 db query --env production "delete from runs where pilot = 'BADNAME'"`
+
 ## Tuning (`game.config.json`)
 
 Every gameplay number lives in `game.config.json`, baked in at build time.
