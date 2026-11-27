@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Voyager: One Light-Day</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
@@ -12,33 +12,110 @@
       html,
       body {
         margin: 0;
-        height: 100%;
-        background: #03040c;
+        min-height: 100%;
+        background: radial-gradient(ellipse at 70% 20%, #1a0b33 0%, #03040c 60%) fixed;
         color: #cfd6ff;
         font-family: "Courier New", monospace;
-        overflow: hidden;
-        touch-action: none;
       }
-      #wrap {
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
+      body::before {
+        /* Cheap starfield: two tiled dot layers. */
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          radial-gradient(1px 1px at 20px 30px, #e8ecff, transparent),
+          radial-gradient(1px 1px at 120px 80px, #9aa3c7, transparent),
+          radial-gradient(1.5px 1.5px at 200px 160px, #ffffff, transparent),
+          radial-gradient(1px 1px at 60px 190px, #9aa3c7, transparent);
+        background-size: 240px 220px;
+        opacity: 0.7;
       }
-      canvas {
-        max-width: 100vw;
-        max-height: calc(100vh - 40px);
-        aspect-ratio: 960 / 600;
-        width: min(100vw, calc((100vh - 40px) * 1.6));
-        border: 1px solid #2b2f45;
+      main {
+        position: relative;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 64px 24px 40px;
+      }
+      .kicker {
+        color: #ff9900;
+        letter-spacing: 3px;
+        font-size: 13px;
+      }
+      h1 {
+        margin: 8px 0 6px;
+        color: #ffcc4d;
+        font-size: clamp(30px, 6vw, 48px);
+        letter-spacing: 2px;
+      }
+      .sub {
+        color: #9aa3c7;
+        margin: 0 0 36px;
+      }
+      .prompt {
+        background: #0a0d24;
+        border: 1px solid #5b6280;
+        border-radius: 12px;
+        padding: 20px 22px;
         box-shadow: 0 0 40px rgba(255, 204, 77, 0.12);
-        cursor: crosshair;
+      }
+      .who {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+        color: #9fd8ff;
+        font-size: 13px;
+        letter-spacing: 1px;
+      }
+      .who .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #5fe36a;
+        box-shadow: 0 0 8px #5fe36a;
+      }
+      .prompt p {
+        margin: 0 0 14px;
+        font-size: 18px;
+        line-height: 1.55;
+        color: #e8ecff;
+      }
+      .prompt p:last-child {
+        margin-bottom: 0;
+      }
+      .caret {
+        display: inline-block;
+        width: 10px;
+        height: 1.1em;
+        vertical-align: -3px;
+        background: #ffcc4d;
+        animation: blink 1s steps(1) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .caret {
+          animation: none;
+        }
+      }
+      .status {
+        margin-top: 28px;
+        color: #9aa3c7;
+        font-size: 14px;
+      }
+      .status b {
+        color: #ffcc4d;
       }
       footer {
+        position: relative;
+        text-align: center;
         font-size: 12px;
         opacity: 0.7;
+        padding-bottom: 24px;
       }
       footer span {
         color: #ff9900;
@@ -46,10 +123,27 @@
     </style>
   </head>
   <body>
-    <div id="wrap">
-      <canvas id="game" width="960" height="600" aria-label="Voyager space dodging game"></canvas>
-      <footer>Hosted on <span>Amplify</span> · Voyager 1 reaches 1 light-day from Earth, Nov 2026</footer>
-    </div>
-    <script type="module" src="/src/main.js"></script>
+    <main>
+      <div class="kicker">VOYAGER 1 · NOVEMBER 2026</div>
+      <h1>One Light-Day From Earth</h1>
+      <p class="sub">Light now takes 24 hours to reach Voyager 1, 25.9 billion km away.</p>
+
+      <section class="prompt" aria-label="Prompt to Kiro">
+        <div class="who"><span class="dot"></span>PROMPT TO KIRO</div>
+        <p>
+          Let's build a 2D overhead scroller based on the Voyager probe to celebrate the 1 light-day
+          distance milestone.
+        </p>
+        <p>
+          The Voyager probe is trying to collect gold discs, like the golden record it carries on board.
+          It has to dodge obstacles on the way: little green aliens, asteroids, black holes, pulsars and
+          other fun space obstacles. Your score is the number of gold discs you collect.
+        </p>
+        <p>Deploy it on Amplify.<span class="caret" aria-hidden="true"></span></p>
+      </section>
+
+      <p class="status"><b>Status:</b> game not built yet. Check back in a few minutes.</p>
+    </main>
+    <footer>Hosted on <span>Amplify</span></footer>
   </body>
 </html>
