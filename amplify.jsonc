@@ -1,6 +1,6 @@
 {
   "$schema": "https://amplifygen3.aws/v0.1.0/schema.json",
-  "name": "voyager-run",
+  "name": "voyager-flight",
   // Static Vite site: the cloud build runs these and serves dist/.
   "deploy": {
     "install": "npm ci",
