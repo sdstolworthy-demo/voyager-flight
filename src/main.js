@@ -3,6 +3,7 @@ import { createGame } from "./game.js";
 import { createInput } from "./input.js";
 import { createLeaderboardApi } from "./leaderboard-api.js";
 import { createLeaderboardUi } from "./leaderboard-ui.js";
+import { readMeteorNames } from "./meteor-names.js";
 import { WORLD } from "./world.js";
 
 const canvas = document.getElementById("game");
@@ -28,6 +29,7 @@ document.getElementById("open-board").addEventListener("click", () => game.handl
 
 const game = createGame({
   leaderboard,
+  meteorNames: readMeteorNames(document),
   canvas,
   input: createInput(window, canvas, toWorld),
   audio: createAudio(),

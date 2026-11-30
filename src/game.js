@@ -23,7 +23,7 @@ const HIT_LINES = {
  * All environment access is injected so the loop can run headless in tests.
  */
 export function createGame(deps) {
-  const { canvas, input, audio, storage, now, requestFrame, random = Math.random, leaderboard = null } = deps;
+  const { canvas, input, audio, storage, now, requestFrame, random = Math.random, leaderboard = null, meteorNames = null } = deps;
   const ctx = canvas.getContext("2d");
 
   const state = {
@@ -31,6 +31,7 @@ export function createGame(deps) {
     world: createWorld(),
     rng: createRng(1),
     highScore: readHighScore(storage),
+    meteorNames,
     stars: createStars(160, random),
     particles: [],
     floaters: [],

@@ -1,3 +1,4 @@
+import { SOURCE_LABELS, meteorLabel } from "./meteor-names.js";
 import { createRng } from "./rng.js";
 import { BLACK_HOLE, CONFIG_VERSION, LIGHT_DAY_HOURS, POWERUP, PROBE, PULSAR, SLINGSHOT, START_DISTANCE_HOURS, WORLD, pulsarBeamOn } from "./world.js";
 
@@ -26,7 +27,10 @@ export function drawScene(ctx, state, t) {
   for (const e of world.entities) if (e.kind === "pulsar") drawPulsar(ctx, e, world.time, t);
   for (const e of world.entities) {
     if (e.kind === "disc") drawDisc(ctx, e, t);
-    else if (e.kind === "asteroid") drawAsteroid(ctx, e);
+    else if (e.kind === "asteroid") {
+      drawAsteroid(ctx, e);
+      drawMeteorName(ctx, e, meteorLabel(e, state.meteorNames?.names));
+    }
     else if (e.kind === "alien") drawAlien(ctx, e, t);
     else if (e.kind === "comet") drawComet(ctx, e, t);
     else if (e.kind === "powerup") drawPowerup(ctx, e, t);
@@ -46,16 +50,31 @@ export function drawScene(ctx, state, t) {
   if (state.phase !== "title") drawHud(ctx, state);
   if (state.bannerTime > 0) drawMilestoneBanner(ctx, state.bannerTime);
   else if (state.cards?.length) drawCard(ctx, state.cards[0]);
-  drawVersion(ctx);
+  drawVersion(ctx, state.meteorNames?.source);
+}
+
+function drawMeteorName(ctx, e, name) {
+  if (!name) return;
+  ctx.save();
+  ctx.font = "11px 'Courier New', monospace";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(5,6,15,0.85)";
+  ctx.strokeText(name, e.x, e.y + e.r + 14);
+  ctx.fillStyle = "rgba(220,210,190,0.9)";
+  ctx.fillText(name, e.x, e.y + e.r + 14);
+  ctx.restore();
 }
 
 // Bottom-right tag so viewers can see which config is live before and after a rollback.
-function drawVersion(ctx) {
+function drawVersion(ctx, namesSource) {
   ctx.save();
   ctx.font = "11px 'Courier New', monospace";
   ctx.textAlign = "right";
   ctx.fillStyle = "rgba(154,163,199,0.7)";
-  ctx.fillText(`config ${CONFIG_VERSION}`, WORLD.width - 10, WORLD.height - 10);
+  // Shows where the meteor names came from, so the fallback gag is visible on stream.
+  const names = namesSource ? ` · names: ${SOURCE_LABELS[namesSource] ?? namesSource}` : "";
+  ctx.fillText(`config ${CONFIG_VERSION}${names}`, WORLD.width - 10, WORLD.height - 10);
   ctx.restore();
 }
 

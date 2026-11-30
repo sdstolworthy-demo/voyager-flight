@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-amplify.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run"
   },
@@ -15,5 +15,9 @@
   },
   "allowScripts": {
     "esbuild@0.25.12": true
+  },
+  "dependencies": {
+    "@aws-amplifygen3/nodejs-server-runtime": "^0.1.4",
+    "express": "^5.3.0"
   }
 }
