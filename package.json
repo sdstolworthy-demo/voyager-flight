@@ -17,7 +17,6 @@
     "esbuild@0.25.12": true
   },
   "dependencies": {
-    "@aws-amplifygen3/nodejs-server-runtime": "^0.1.4",
     "express": "^5.3.0"
   }
 }
