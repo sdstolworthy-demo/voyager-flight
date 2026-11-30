@@ -21,7 +21,7 @@ export function readMeteorNames(doc, fallback = builtInNames) {
 /** Stable per rock: the same asteroid keeps its name as it tumbles down the screen. */
 export function meteorLabel(entity, names) {
   if (entity.kind !== "asteroid" || entity.r < LABEL_MIN_RADIUS || !names?.length) return null;
-  return names[Math.abs(entity.shapeSeed ?? entity.id ?? 0) % names.length];
+  return names[Math.abs(entity.id ?? entity.shapeSeed ?? 0) % names.length];
 }
 
 export const SOURCE_LABELS = {
