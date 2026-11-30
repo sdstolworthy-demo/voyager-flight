@@ -21,7 +21,7 @@ export function namesFromFeed(body) {
 }
 
 /**
- * deps: { fetch, now, fallbackNames, apiKey, timeoutMs, feedUrl }
+ * deps: { fetch, now, fallbackNames, apiKey, timeoutMs, feedUrl, log }
  * Returns getNames() -> { source: "nasa" | "fallback", names }.
  */
 export function createMeteorSource({
@@ -31,6 +31,7 @@ export function createMeteorSource({
   apiKey = "DEMO_KEY",
   timeoutMs = NASA_TIMEOUT_MS,
   feedUrl = NASA_FEED,
+  log = () => {},
 }) {
   let cached = null;
 
@@ -41,11 +42,16 @@ export function createMeteorSource({
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        log(`NASA answered ${response.status}; using the backup list`);
+        return null;
+      }
       const names = namesFromFeed(await response.json());
+      if (!names.length) log("NASA sent no names; using the backup list");
       return names.length ? names : null;
-    } catch {
+    } catch (err) {
       // Timeout, network error or bad JSON: all mean "use the backup list".
+      log(controller.signal.aborted ? `NASA took over ${timeoutMs} ms; using the backup list` : `NASA failed (${err?.cause?.code ?? err?.message}); using the backup list`);
       return null;
     } finally {
       clearTimeout(timer);

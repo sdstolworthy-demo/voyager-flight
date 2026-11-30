@@ -16,6 +16,7 @@ const app = createApp({
     apiKey: process.env.NASA_API_KEY || "DEMO_KEY",
     // Demo switch: point this at an address that never answers to show the 400 ms fallback.
     feedUrl: process.env.NASA_FEED_URL || undefined,
+    log: (message) => console.warn(`[voyager-ssr] ${message}`),
   }),
 });
 
