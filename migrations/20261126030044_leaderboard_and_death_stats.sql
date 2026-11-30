@@ -1,5 +1,3 @@
--- One row per finished run. Anonymous players (publishable key) may only INSERT;
--- all reads go through the leaderboard() function, so raw rows are never exposed.
 create table public.runs (
   id bigint generated always as identity primary key,
   -- Null pilot = player skipped the name prompt: counts toward death stats, not the top 10.
@@ -8,7 +6,6 @@ create table public.runs (
   cause text not null check (cause in ('asteroid', 'alien', 'comet', 'blackhole', 'pulsar')),
   survived_seconds real not null check (survived_seconds > 0 and survived_seconds <= 3600),
   created_at timestamptz not null default now(),
-  -- Records arrive at roughly one a second plus scripted bursts; anything faster is forged.
   constraint plausible_score check (score <= survived_seconds * 2 + 60)
 );
 
